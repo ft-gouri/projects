@@ -1,16 +1,21 @@
 const r = require('raylib');
 const o = require('./operation');
 
+const WIDTH = 800;
+const HEIGHT = 600;
+const FPS = 60;
+const TITLE = 'Perfect Circle';
+
 const running = function () {
     return !r.WindowShouldClose();
 };
 
 const setup = function () {
     const screen = {
-        width: 800,
-        height: 600,
-        fps: 60,
-        title: 'Perfect Circle',
+        width: WIDTH,
+        height: HEIGHT,
+        fps: FPS,
+        title: TITLE,
     };
 
     const centre = {
@@ -27,29 +32,38 @@ const setup = function () {
     return { screen, centre, game };
 };
 
-const update = function (w) {
-    const { game, centre } = w;
+const update = function (world) {
+    const { game, centre } = world;
 
     if (r.IsKeyPressed(r.KEY_SPACE)) {
-        w.game = o.resetGame();
+        world.game = o.resetGame();
         return;
     }
 
-    if (r.IsMouseButtonPressed(r.MOUSE_BUTTON_LEFT) && !game.drawingFinished) {
+    if (
+        r.IsMouseButtonPressed(r.MOUSE_BUTTON_LEFT) &&
+        !game.drawingFinished
+    ) {
         o.startDrawing(game, centre);
     }
 
-    if (game.isDrawing && r.IsMouseButtonDown(r.MOUSE_BUTTON_LEFT)) {
+    if (
+        game.isDrawing &&
+        r.IsMouseButtonDown(r.MOUSE_BUTTON_LEFT)
+    ) {
         o.recordPoint(game, centre);
     }
 
-    if (game.isDrawing && r.IsMouseButtonReleased(r.MOUSE_BUTTON_LEFT)) {
+    if (
+        game.isDrawing &&
+        r.IsMouseButtonReleased(r.MOUSE_BUTTON_LEFT)
+    ) {
         o.finishDrawing(game, centre);
     }
 };
 
-const draw = function (w) {
-    const { game, centre } = w;
+const draw = function (world) {
+    const { game, centre } = world;
 
     r.BeginDrawing();
 

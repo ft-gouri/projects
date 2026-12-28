@@ -1,5 +1,11 @@
 const r = require('raylib');
 
+const MIN_RADIUS = 30;
+const MAX_RADIUS = 250;
+const MIN_POINTS = 10;
+const POINTS_FOR_CIRCLE_CHECK = 12;
+const MAX_RADIUS_VARIATION = 0.20;
+
 const createGame = function () {
     return {
         points: [],
@@ -20,12 +26,22 @@ const resetGame = function () {
     return createGame();
 };
 
+const calculateDistance = function (point1, point2) {
+    const differenceX = point2.x - point1.x;
+    const differenceY = point2.y - point1.y;
+
+    return Math.sqrt(
+        differenceX * differenceX +
+        differenceY * differenceY,
+    );
+};
+
 const startDrawing = function (game, centre) {
     const firstPoint = r.GetMousePosition();
 
     const radius = calculateDistance(firstPoint, centre);
 
-    if (radius < 30) {
+    if (radius < MIN_RADIUS) {
         game.drawingFinished = true;
         game.wrongWay = true;
         return;
@@ -66,9 +82,12 @@ const recordPoint = function (game, centre) {
         return;
     }
 
-    const currentRadius = calculateDistance(currentPoint, centre);
+    const currentRadius = calculateDistance(
+        currentPoint,
+        centre,
+    );
 
-    if (currentRadius > 250) {
+    if (currentRadius > MAX_RADIUS) {
         game.isDrawing = false;
         game.drawingFinished = true;
         game.wrongWay = true;
@@ -112,14 +131,12 @@ const recordPoint = function (game, centre) {
 
     game.previousAngle = currentAngle;
 
-
     if (!isCircle(game.points, centre, game.totalAngle)) {
         game.isDrawing = false;
         game.drawingFinished = true;
         game.wrongWay = true;
         return;
     }
-
 
     game.score = calculateScore(
         game.points,
@@ -154,14 +171,11 @@ const finishDrawing = function (game, centre) {
     }
 };
 
-const calculateDistance = function (point1, point2) {
-    const differenceX = point2.x - point1.x;
-    const differenceY = point2.y - point1.y;
 
-    return Math.sqrt(
-        differenceX * differenceX +
-        differenceY * differenceY,
-    );
+const calculateRadiusFrom = function (centre) {
+    return function (point) {
+        return calculateDistance(point, centre);
+    };
 };
 
 const calculateStandardDeviation = function (points, centre) {
@@ -169,9 +183,9 @@ const calculateStandardDeviation = function (points, centre) {
         return 0;
     }
 
-    const distances = points.map((point) =>
-        calculateDistance(point, centre),
-    );
+    const calculateRadius = calculateRadiusFrom(centre);
+
+    const distances = points.map(calculateRadius);
 
     const total = distances.reduce(
         (sum, distance) => sum + distance,
@@ -180,8 +194,8 @@ const calculateStandardDeviation = function (points, centre) {
 
     const mean = total / distances.length;
 
-    const squaredDifferences = distances.map((distance) =>
-        (distance - mean) ** 2,
+    const squaredDifferences = distances.map(
+        (distance) => (distance - mean) ** 2,
     );
 
     const totalDifference = squaredDifferences.reduce(
@@ -192,12 +206,10 @@ const calculateStandardDeviation = function (points, centre) {
     return Math.sqrt(totalDifference / distances.length);
 };
 
-
 const isCircle = function (points, centre, totalAngle) {
-    if (points.length < 12) {
+    if (points.length < POINTS_FOR_CIRCLE_CHECK) {
         return true;
     }
-
 
     if (Math.abs(totalAngle) < Math.PI) {
         return true;
@@ -208,14 +220,16 @@ const isCircle = function (points, centre, totalAngle) {
         centre,
     );
 
-    const distances = points.map((point) =>
-        calculateDistance(point, centre),
-    );
+    const calculateRadius = calculateRadiusFrom(centre);
 
-    const meanRadius = distances.reduce(
+    const distances = points.map(calculateRadius);
+
+    const totalRadius = distances.reduce(
         (sum, radius) => sum + radius,
         0,
-    ) / distances.length;
+    );
+
+    const meanRadius = totalRadius / distances.length;
 
     if (meanRadius === 0) {
         return false;
@@ -223,11 +237,11 @@ const isCircle = function (points, centre, totalAngle) {
 
     const variation = standardDeviation / meanRadius;
 
-    return variation <= 0.20;
+    return variation <= MAX_RADIUS_VARIATION;
 };
 
 const isAroundPoint = function (game, centre) {
-    if (game.points.length < 10) {
+    if (game.points.length < MIN_POINTS) {
         return false;
     }
 
@@ -251,13 +265,10 @@ const isAroundPoint = function (game, centre) {
         closingDistance < game.startRadius * 0.3;
 
     const validRadius =
-        firstRadius >= 30 && lastRadius >= 30;
+        firstRadius >= MIN_RADIUS &&
+        lastRadius >= MIN_RADIUS;
 
-    return (
-        completedTurn &&
-        closedPath &&
-        validRadius
-    );
+    return completedTurn && closedPath && validRadius;
 };
 
 const calculateScore = function (points, centre, startRadius) {
@@ -265,16 +276,18 @@ const calculateScore = function (points, centre, startRadius) {
         return 0;
     }
 
-    let totalError = 0;
+    const calculateRadius = calculateRadiusFrom(centre);
 
-    for (const point of points) {
-        const radius = calculateDistance(point, centre);
+    const errors = points.map((point) => {
+        const radius = calculateRadius(point);
 
-        const error =
-            Math.abs(radius - startRadius) / startRadius;
+        return Math.abs(radius - startRadius) / startRadius;
+    });
 
-        totalError += error;
-    }
+    const totalError = errors.reduce(
+        (sum, error) => sum + error,
+        0,
+    );
 
     const averageError = totalError / points.length;
 
