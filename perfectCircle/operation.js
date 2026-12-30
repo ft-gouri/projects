@@ -16,7 +16,7 @@ const createGame = function () {
         startRadius: 0,
         previousAngle: 0,
         totalAngle: 0,
-        direction: 0,
+        drawingDirection: 0,
         score: 0,
         reverseAngle: 0,
         notQuite: false,
@@ -75,24 +75,24 @@ const calculateStandardDeviation = function (points, centre) {
     if (points.length === 0) {
         return 0;
     }
-    
+
     const calculateRadius = calculateRadiusFrom(centre);
-    
+
     const distances = points.map(calculateRadius);
-    
+
     const total = distances.reduce((sum, distance) => sum + distance, 0);
-    
+
     const mean = total / distances.length;
-    
+
     const squaredDifferences = distances.map(
         (distance) => (distance - mean) ** 2,
     );
-    
+
     const totalDifference = squaredDifferences.reduce(
         (sum, difference) => sum + difference,
         0,
     );
-    
+
     return Math.sqrt(totalDifference / distances.length);
 };
 
@@ -100,27 +100,27 @@ const isCircle = function (points, centre, totalAngle) {
     if (points.length < POINTS_FOR_CIRCLE_CHECK) {
         return true;
     }
-    
+
     if (Math.abs(totalAngle) < Math.PI) {
         return true;
     }
-    
+
     const standardDeviation = calculateStandardDeviation(points, centre);
-    
+
     const calculateRadius = calculateRadiusFrom(centre);
-    
+
     const distances = points.map(calculateRadius);
-    
+
     const totalRadius = distances.reduce((sum, radius) => sum + radius, 0);
-    
+
     const averageRadius = totalRadius / distances.length;
-    
+
     if (averageRadius === 0) {
         return false;
     }
-    
+
     const variation = standardDeviation / averageRadius;
-    
+
     return variation <= MAX_RADIUS_VARIATION;
 };
 
@@ -128,23 +128,23 @@ const isAroundPoint = function (game, centre) {
     if (game.points.length < MIN_POINTS) {
         return false;
     }
-    
+
     const firstPoint = game.points[0];
-    
+
     const lastPoint = game.points[game.points.length - 1];
-    
+
     const firstRadius = calculateDistance(firstPoint, centre);
-    
+
     const lastRadius = calculateDistance(lastPoint, centre);
-    
+
     const closingDistance = calculateDistance(firstPoint, lastPoint);
-    
+
     const completedTurn = Math.abs(game.totalAngle) >= 2 * Math.PI * 0.95;
-    
+
     const closedPath = closingDistance < game.startRadius * 0.3;
-    
+
     const validRadius = firstRadius >= MIN_RADIUS && lastRadius >= MIN_RADIUS;
-    
+
     return completedTurn && closedPath && validRadius;
 };
 
@@ -152,19 +152,19 @@ const calculateScore = function (points, centre, startRadius) {
     if (points.length < 2 || startRadius === 0) {
         return 0;
     }
-    
+
     const calculateRadius = calculateRadiusFrom(centre);
-    
+
     const errors = points.map((point) => {
         const radius = calculateRadius(point);
-        
+
         return Math.abs(radius - startRadius) / startRadius;
     });
-    
+
     const totalError = errors.reduce((sum, error) => sum + error, 0);
-    
+
     const averageError = totalError / points.length;
-    
+
     return Math.max(0, 100 * (1 - averageError));
 };
 
@@ -174,13 +174,13 @@ function isSamePoint(currentPoint, lastPoint) {
 
 const hasMouseMoved = function (currentPoint, game) {
     const lastPoint = game.points[game.points.length - 1];
-    
+
     return !isSamePoint(currentPoint, lastPoint);
 };
 
 const isOutsideDrawingArea = function (currentPoint, centre) {
     const currentRadius = calculateDistance(currentPoint, centre);
-    
+
     return currentRadius > MAX_RADIUS;
 };
 
@@ -410,23 +410,32 @@ const drawScore = function (game, centre) {
 const drawInstructions = function (game) {
     r.DrawText('PERFECT CIRCLE', 310, 30, 25, r.WHITE);
 
-    if (game.wrongWay) {
-        r.DrawText('NOT A CIRCLE!', 330, 90, 23, r.RED);
-    } else if (game.notQuite) {
-        r.DrawText('NOT QUITE!', 330, 90, 23, r.RED);
-    } else if (game.isComplete) {
-        r.DrawText('CIRCLE COMPLETE!', 280, 90, 23, r.WHITE);
-    } else if (game.isDrawing) {
-        r.DrawText('KEEP GOING...', 325, 90, 18, r.WHITE);
-    } else if (!game.drawingFinished) {
-        r.DrawText('DRAW A CIRCLE AROUND THE DOT', 245, 90, 18, r.WHITE);
+    switch (true) {
+        case game.wrongWay:
+            r.DrawText('NOT A CIRCLE!', 330, 90, 23, r.RED);
+            break;
+
+        case game.notQuite:
+            r.DrawText('NOT QUITE!', 330, 90, 23, r.RED);
+            break;
+
+        case game.isComplete:
+            r.DrawText('CIRCLE COMPLETE!', 280, 90, 23, r.WHITE);
+            break;
+
+        case game.isDrawing:
+            r.DrawText('KEEP GOING...', 325, 90, 18, r.WHITE);
+            break;
+
+        case !game.drawingFinished:
+            r.DrawText('DRAW A CIRCLE AROUND THE DOT', 245, 90, 18, r.WHITE);
+            break;
     }
 
     if (game.drawingFinished) {
         r.DrawText('PRESS SPACE TO TRY AGAIN', 290, 550, 18, r.WHITE);
     }
 };
-
 module.exports = {
     createGame,
     resetGame,
