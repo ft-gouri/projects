@@ -18,6 +18,7 @@ const createGame = function () {
         totalAngle: 0,
         direction: 0,
         score: 0,
+        reverseAngle: 0,
         notQuite: false,
     };
 };
@@ -66,111 +67,10 @@ const startDrawing = function (game, centre) {
     );
 };
 
-const recordPoint = function (game, centre) {
-    if (!game.isDrawing) {
-        return;
-    }
-
-    const currentPoint = r.GetMousePosition();
-
-    const lastPoint = game.points[game.points.length - 1];
-
-    if (
-        currentPoint.x === lastPoint.x &&
-        currentPoint.y === lastPoint.y
-    ) {
-        return;
-    }
-
-    const currentRadius = calculateDistance(
-        currentPoint,
-        centre,
-    );
-
-    if (currentRadius > MAX_RADIUS) {
-        game.isDrawing = false;
-        game.drawingFinished = true;
-        game.wrongWay = true;
-        return;
-    }
-
-    game.points.push(currentPoint);
-
-    const currentAngle = Math.atan2(
-        currentPoint.y - centre.y,
-        currentPoint.x - centre.x,
-    );
-
-    let angleDifference = currentAngle - game.previousAngle;
-
-    if (angleDifference > Math.PI) {
-        angleDifference -= 2 * Math.PI;
-    }
-
-    if (angleDifference < -Math.PI) {
-        angleDifference += 2 * Math.PI;
-    }
-
-    if (Math.abs(angleDifference) > 0.02) {
-        const currentDirection = Math.sign(angleDifference);
-
-        if (game.direction === 0) {
-            game.direction = currentDirection;
-        } else if (
-            currentDirection !== game.direction &&
-            Math.abs(angleDifference) > 0.15
-        ) {
-            game.isDrawing = false;
-            game.drawingFinished = true;
-            game.wrongWay = true;
-            return;
-        }
-    }
-
-    game.totalAngle += angleDifference;
-
-    game.previousAngle = currentAngle;
-
-    if (!isCircle(game.points, centre, game.totalAngle)) {
-        game.isDrawing = false;
-        game.drawingFinished = true;
-        game.wrongWay = true;
-        return;
-    }
-
-    game.score = calculateScore(
-        game.points,
-        centre,
-        game.startRadius,
-    );
-
-    if (Math.abs(game.totalAngle) >= 2 * Math.PI) {
-        game.isDrawing = false;
-        game.drawingFinished = true;
-
-        if (isAroundPoint(game, centre)) {
-            game.isComplete = true;
-        } else {
-            game.notQuite = true;
-        }
-    }
-};
-
-const finishDrawing = function (game, centre) {
-    game.isDrawing = false;
-    game.drawingFinished = true;
-
-    if (game.isComplete || game.wrongWay) {
-        return;
-    }
-
-    if (isAroundPoint(game, centre)) {
-        game.isComplete = true;
-    } else {
-        game.notQuite = true;
-    }
-};
-
+function isSamePoint(currentPoint, lastPoint) {
+    return currentPoint.x === lastPoint.x &&
+    currentPoint.y === lastPoint.y;
+}
 
 const calculateRadiusFrom = function (centre) {
     return function (point) {
@@ -229,13 +129,13 @@ const isCircle = function (points, centre, totalAngle) {
         0,
     );
 
-    const meanRadius = totalRadius / distances.length;
+    const averageRadius = totalRadius / distances.length;
 
-    if (meanRadius === 0) {
+    if (averageRadius === 0) {
         return false;
     }
 
-    const variation = standardDeviation / meanRadius;
+    const variation = standardDeviation / averageRadius;
 
     return variation <= MAX_RADIUS_VARIATION;
 };
@@ -292,6 +192,113 @@ const calculateScore = function (points, centre, startRadius) {
     const averageError = totalError / points.length;
 
     return Math.max(0, 100 * (1 - averageError));
+};
+
+const recordPoint = function (game, centre) {
+    if (!game.isDrawing) {
+        return;
+    }
+
+    const currentPoint = r.GetMousePosition();
+
+    const lastPoint = game.points[game.points.length - 1];
+
+    if (
+        isSamePoint(currentPoint, lastPoint)
+    ) {
+        return;
+    }
+
+    const currentRadius = calculateDistance(
+        currentPoint,
+        centre,
+    );
+
+    if (currentRadius > MAX_RADIUS) {
+        game.isDrawing = false;
+        game.drawingFinished = true;
+        game.wrongWay = true;
+        return;
+    }
+
+    game.points.push(currentPoint);
+
+    const currentAngle = Math.atan2(
+        currentPoint.y - centre.y,
+        currentPoint.x - centre.x,
+    );
+
+    let angleDifference = currentAngle - game.previousAngle;
+
+    if (angleDifference > Math.PI) {
+        angleDifference -= 2 * Math.PI;
+    }
+
+    if (angleDifference < -Math.PI) {
+        angleDifference += 2 * Math.PI;
+    }
+
+    if (Math.abs(angleDifference) > 0.02) {
+    const currentDirection = Math.sign(angleDifference);
+
+    if (game.direction === 0) {
+        game.direction = currentDirection;
+    } else if (currentDirection !== game.direction) {
+        game.reverseAngle += Math.abs(angleDifference);
+
+        if (game.reverseAngle > 0.15) {
+            game.isDrawing = false;
+            game.drawingFinished = true;
+            game.wrongWay = true;
+            return;
+        }
+    } else {
+        game.reverseAngle = 0;
+    }
+}
+
+    game.totalAngle += angleDifference;
+
+    game.previousAngle = currentAngle;
+
+    if (!isCircle(game.points, centre, game.totalAngle)) {
+        game.isDrawing = false;
+        game.drawingFinished = true;
+        game.wrongWay = true;
+        return;
+    }
+    
+    game.score = calculateScore(
+        game.points,
+        centre,
+        game.startRadius,
+    );
+
+    if (Math.abs(game.totalAngle) >= 2 * Math.PI) {
+        game.isDrawing = false;
+        game.drawingFinished = true;
+
+        if (isAroundPoint(game, centre)) {
+            game.isComplete = true;
+        } else {
+            game.notQuite = true;
+        }
+    }
+};
+
+const finishDrawing = function (game, centre) {
+    game.isDrawing = false;
+    game.drawingFinished = true;
+
+    if (game.isComplete || game.wrongWay) {
+        return;
+    }
+
+    if (isAroundPoint(game, centre)) {
+        game.isComplete = true;
+    } else {
+        game.notQuite = true;
+    }
 };
 
 const calculateColor = function (error) {
@@ -454,3 +461,4 @@ module.exports = {
     drawScore,
     drawInstructions,
 };
+
